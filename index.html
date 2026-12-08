@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thailand Day Counter</title>
+<meta name="description" content="Count your days in Thailand each calendar year and stay under the 180-day limit.">
+<meta name="theme-color" content="#2d2a4a">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TH Days"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, a personal record you trust with tax decisions.
+   IDEA: an immigration ledger: entry and exit stamps tallied against the year.
+   PICTURE: the year as a 12x31 grid of days, red where you were in Thailand, under a long limit gauge.
+   COLOUR and TYPE: Thai flag red #a51931 and deep indigo on white; Sarabun 800 / 400.
+   LAYOUT: indigo header band with year tabs; gauge + readouts; calendar; trips; backup. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121320);--ink:light-dark(#1d1b38,#ecebf6);--mut:light-dark(#625f7d,#a5a3bd);--line:light-dark(#e3e2ec,#2c2c44);--soft:light-dark(#efeef5,#20213a);--band:light-dark(#2d2a4a,#1b1a31);--red:light-dark(#a51931,#ff5d72);--pl:light-dark(#f2c3cb,#6b2533);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sarabun,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}.wrap{max-width:1080px;margin:0 auto}
+h1,h2{margin:0;line-height:1.05;text-wrap:balance;font-weight:800}h2{font-size:22px;margin-bottom:14px}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.muted{color:var(--mut)}.small{font-size:14px}.nw{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff}
+header .top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(30px,5vw,46px)}
+header p{margin:6px 0 0;color:#d6d4ea;font-size:15px}
+.lim{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.08);padding:8px 12px;border-radius:12px}
+.lim label{font-size:14px;color:#d6d4ea;line-height:1.2}
+.lim input{width:84px;background:transparent;color:#fff;border-color:rgba(255,255,255,.3);text-align:right}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-top:20px;padding-bottom:2px}
+.tabs button{flex:none;background:transparent;color:#fff;border-color:rgba(255,255,255,.28)}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--band);border-color:#fff}
+</style>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div><h1>Days in Thailand</h1><p>Each year runs 1 Jan – 31 Dec. Arrival and departure days both count. Covers this year and the 2 before it.</p></div>
+    <div class="lim"><label for="limit">Stay under<br><span id="limNote">max 179 days</span></label><input id="limit" type="number" min="2" max="366" value="180" inputmode="numeric"></div>
+  </div>
+  <div class="tabs" id="tabs" role="group" aria-label="Year"></div>
+</div></header>
+
+<style>
+.note{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;max-width:1080px;margin:16px auto 0;padding:14px 16px;border-radius:14px;background:var(--soft);font-size:15px}
+.note[hidden]{display:none}.note p{margin:0;flex:1 1 260px}.note .btns{flex:none}
+.note.warn2{border-left:4px solid var(--red)}
+</style>
+<div style="padding:0 max(5vw,16px)">
+  <div class="note" id="inst" hidden><p id="instT"></p><div class="btns"><button type="button" class="pri" id="instGo" hidden>Install app</button><button type="button" id="instX">Not now</button></div></div>
+  <div class="note warn2" id="nudge" hidden><p id="nudgeT"></p><div class="btns"><button type="button" class="pri" id="nudgeGo">Save backup file</button></div></div>
+</div>
+
+<style>
+.read{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.big{font-size:clamp(48px,11vw,84px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.big small{font-size:.38em;color:var(--mut);font-weight:600;letter-spacing:0}
+.verdict{font-weight:600;font-size:17px}
+.gauge{position:relative;height:22px;background:var(--soft);border-radius:6px;margin:22px 0 6px;overflow:hidden}
+.gauge i{position:absolute;top:0;bottom:0;left:0}.gauge .p{background:var(--pl)}.gauge .s{background:var(--red)}
+.gscale{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.stat{border-top:3px solid var(--ink);padding-top:10px}
+.stat b{display:block;font-size:clamp(26px,4vw,34px);line-height:1.1;font-weight:800}
+.stat span{font-size:14px;color:var(--mut)}
+@media(max-width:600px){.stats{grid-template-columns:1fr}.stat{display:flex;gap:12px;align-items:baseline}.stat b{min-width:5.5em}}
+</style>
+<section class="band"><div class="wrap">
+  <div class="read"><div class="big" id="used">0 <small>/ 179</small></div><div class="verdict" id="verdict"></div></div>
+  <div class="gauge" aria-hidden="true"><i class="p" id="gP"></i><i class="s" id="gS"></i></div>
+  <div class="gscale"><span>0</span><span id="gMax">179 max</span></div>
+  <div class="stats" id="stats"></div>
+  <p class="small muted" id="split"></p>
+</div></section>
+
+<style>
+.cal{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 8px;align-items:center}
+.cal .m{font-size:13px;color:var(--mut)}
+.row{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
+.row i{aspect-ratio:1;border-radius:2px;background:var(--soft)}
+.row i.in{background:var(--red)}.row i.p{background:var(--pl)}.row i.x{background:none}
+.row i.t{box-shadow:inset 0 0 0 2px var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:12px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="calT">2026 at a glance</h2>
+  <div class="cal" id="cal"></div>
+  <div class="key"><span><i style="background:var(--red)"></i>In Thailand</span><span><i style="background:var(--pl)"></i>Planned</span><span><i style="box-shadow:inset 0 0 0 2px var(--ink)"></i>Today</span></div>
+</div></section>
+
+<style>
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+form{display:grid;gap:12px;background:var(--soft);padding:18px;border-radius:14px;align-content:start}
+form label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.hint{font-weight:400;color:var(--mut);font-size:13px}
+.err{color:var(--red);font-size:14px;min-height:1em;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+ul.trips{list-style:none;margin:0;padding:0}
+.trip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.trip .d{font-weight:600}.trip .n{font-size:14px;color:var(--mut)}
+.trip .c{text-align:right;font-weight:800;font-size:20px;white-space:nowrap}
+.trip .c small{display:block;font-size:13px;font-weight:400;color:var(--mut)}
+.trip .act{grid-column:1/-1;display:flex;gap:8px}.trip .act button{min-height:36px;font-size:14px;padding:0 12px}
+.warn{color:var(--red);font-size:13px;font-weight:600}
+.empty{padding:20px;border:1px dashed var(--line);border-radius:12px;color:var(--mut)}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <form id="f" novalidate>
+    <h2 id="fT" style="margin:0">Add a stay</h2>
+    <label>Arrival date<input type="date" id="fa" required></label>
+    <label>Departure date <span class="hint">Leave empty if you're in Thailand now</span><input type="date" id="fd"></label>
+    <label>Note <span class="hint">Optional</span><input type="text" id="fn" maxlength="80" placeholder="e.g. Work trip"></label>
+    <p class="small muted" id="fPrev" style="margin:0"></p>
+    <p class="err" id="fErr"></p>
+    <div class="btns"><button class="pri" type="submit" id="fBtn">Add stay</button><button type="button" id="fCancel" hidden>Cancel</button></div>
+  </form>
+  <div><h2 id="lT">Stays in 2026</h2><ul class="trips" id="list"></ul></div>
+</div></section>
+
+<style>
+details{border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:140px;font:14px/1.4 ui-monospace,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px)}
+.toast[hidden]{display:none}
+.toast button{min-height:36px;background:transparent;color:inherit;border-color:currentColor}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <details open><summary>Backup and restore (CSV)</summary>
+    <p class="small muted">Format: one stay per line, <code>arrival,departure,note</code>. Dates as 2026-01-03 or 03/01/2026 (day first). Buddhist-era years such as 2569 are converted. An empty departure means you're still in Thailand.</p>
+    <div class="btns"><button type="button" class="pri" id="save">Save backup file</button><button type="button" id="copy">Copy all as CSV</button><label class="nw"><button type="button" id="pick">Choose CSV file</button><input type="file" id="file" accept=".csv,text/csv,text/plain" hidden></label><button type="button" id="imp">Import pasted text</button></div>
+    <p class="small" id="impMsg"></p>
+    <textarea id="csv" placeholder="arrival,departure,note&#10;2026-01-03,2026-01-07,Short visit"></textarea>
+  </details>
+  <p class="small muted" id="sync">Loading your saved stays…</p>
+  <p class="small muted">This is a counting aid, not tax advice. Check edge cases, such as transit days, with your tax adviser.</p>
+</div></section>
+<div class="toast" id="toast" hidden><span id="tMsg"></span><button type="button" id="tUndo">Undo</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id), D=864e5, KEY='thdays.v1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toN=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/D};
+const toS=n=>new Date(n*D).toISOString().slice(0,10);
+const fmt=(n,y)=>new Date(n*D).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:y?'numeric':undefined,timeZone:'UTC'});
+const now=new Date(), today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/D, curY=now.getFullYear();
+const ys=y=>Date.UTC(y,0,1)/D, ye=y=>Date.UTC(y,11,31)/D;
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+let trips=[], limit=180, year=curY, editId=null, col=null, ready=false, undo=null;
+try{const c=JSON.parse(localStorage.getItem(KEY)||'null');if(c){trips=c.trips||[];limit=c.limit||180}}catch(e){}
+const cache=()=>{try{localStorage.setItem(KEY,JSON.stringify({trips,limit}))}catch(e){}};
+const endOf=t=>t.d?toN(t.d):Math.max(today,toN(t.a));
+const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function daySet(y){const s=new Set(),a=ys(y),b=ye(y);for(const t of trips){for(let n=Math.max(toN(t.a),a),e=Math.min(endOf(t),b);n<=e;n++)s.add(n)}return s}
+function overlaps(){const o=new Set(),ts=[...trips].sort((x,y)=>toN(x.a)-toN(y.a));let last=null;for(const t of ts){if(last&&toN(t.a)<=endOf(last)){o.add(t.id);o.add(last.id)}if(!last||endOf(t)>endOf(last))last=t}return o}
+const minY=curY-2, minN=ys(minY);
+function years(){const s=new Set([curY,curY-1,curY-2]);for(const t of trips)for(let y=Math.max(minY,new Date(toN(t.a)*D).getUTCFullYear());y<=new Date(endOf(t)*D).getUTCFullYear();y++)s.add(y);return[...s].sort((a,b)=>b-a)}
+
+function render(){
+  const max=limit-1, set=daySet(year), total=set.size;
+  let sofar=0;for(const n of set)if(n<=today)sofar++;
+  const planned=total-sofar, left=max-total;
+  $('limNote').textContent='max '+max+' days'; $('gMax').textContent=max+' max';
+  $('tabs').innerHTML=years().map(y=>`<button type="button" aria-pressed="${y===year}" data-y="${y}">${y}</button>`).join('');
+  $('used').innerHTML=`${total} <small>/ ${max} days</small>`;
+  $('gS').style.width=Math.min(100,sofar/max*100)+'%'; $('gP').style.width=Math.min(100,total/max*100)+'%';
+  const here=set.has(today)&&year===curY;
+  // future window
+  const start=year===curY?today:(year>curY?ys(year):null);
+  let free=0;if(start!==null)for(let n=start;n<=ye(year);n++)if(!set.has(n))free++;
+  let v,c='var(--ok)';
+  if(left<0){v=`Over the limit by ${-left} day${-left===1?'':'s'}`;c='var(--red)'}
+  else if(left===0){v='Limit reached, no days left';c='var(--red)'}
+  else if(start===null){v=`Stayed under the limit, with ${left} days to spare`}
+  else if(free<=left){v='Safe: even staying every remaining day keeps you under'}
+  else{v=`${left} days left this year`;if(left<=15)c='var(--red)'}
+  $('verdict').textContent=v;$('verdict').style.color=c;
+  const months=free/30.44, avg=left>0&&months>0?left/months:0;
+  let third;
+  if(here){let cnt=total,n=today,last=null;if(cnt>=max)last=today;else for(n=today+1;n<=ye(year);n++){if(!set.has(n))cnt++;if(cnt>=max){last=n;break}}
+    third=last===null?['31 Dec','You can stay to the end of the year']:[fmt(last),'Last day you can still be here (counts as a day)']}
+  else third=[start===null?'—':String(free),start===null?'Year is over':'Calendar days left in '+year+' (not yet counted)'];
+  const stats=[[String(Math.max(left,0)),'Days left before the limit'],
+    start===null?['—','No months left to plan']
+    :free<=left?['Any','You can be here every remaining day of '+year]
+    :free<31?[`${Math.max(left,0)} of ${free}`,`Days you can still spend here, out of the ${free} days left in ${year}`]
+    :[avg.toFixed(1),`Average days per month you can spend here for the rest of ${year}`],third];
+  $('stats').innerHTML=stats.map(s=>`<div class="stat"><b class="nw">${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('');
+  $('split').textContent=planned?`${sofar} days so far + ${planned} planned (future stays you've entered).`:(here?'Your current stay is counted up to today.':'');
+  // calendar
+  $('calT').textContent=year+' at a glance';
+  $('cal').innerHTML=MON.map((m,i)=>{const len=new Date(Date.UTC(year,i+1,0)).getUTCDate();let r='';for(let d=1;d<=31;d++){if(d>len){r+='<i class="x"></i>';continue}const n=Date.UTC(year,i,d)/D;r+=`<i class="${set.has(n)?(n>today?'p':'in'):''}${n===today?' t':''}" title="${fmt(n,1)}"></i>`}return`<span class="m">${m}</span><div class="row">${r}</div>`}).join('');
+  // list
+  $('lT').textContent='Stays in '+year;
+  const ov=overlaps(), a=ys(year), b=ye(year);
+  const ts=trips.filter(t=>toN(t.a)<=b&&endOf(t)>=a).sort((x,y)=>toN(y.a)-toN(x.a));
+  $('list').innerHTML=ts.length?ts.map(t=>{const s=toN(t.a),e=endOf(t),all=e-s+1,inY=Math.min(e,b)-Math.max(s,a)+1;
+    return`<li class="trip"><div><div class="d">${fmt(s,1)} → ${t.d?fmt(e,1):'<span style="color:var(--red)">still here</span>'}</div>${t.note?`<div class="n">${esc(t.note)}</div>`:''}${ov.has(t.id)?'<div class="warn">Overlaps another stay. Shared days are counted once.</div>':''}</div>
+    <div class="c">${inY} d${all!==inY?`<small>of ${all} total</small>`:''}</div>
+    <div class="act"><button type="button" data-e="${t.id}">Edit</button><button type="button" data-x="${t.id}">Delete</button></div></li>`}).join('')
+    :`<li class="empty">No stays in ${year} yet. Add your first one with the form.</li>`;
+}
+
+// persistence: this device only
+const META='thdays.meta';let meta={};try{meta=JSON.parse(localStorage.getItem(META)||'{}')}catch(e){}
+const saveMeta=()=>{try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){}};
+function changed(){meta.changed=Date.now();saveMeta();nudge()}
+function save(t){cache();changed()}
+function del(id){cache();changed()}
+function saveLimit(){cache()}
+const sync=m=>$('sync').textContent=m;
+let storeOK=true;try{localStorage.setItem('thdays.t','1');localStorage.removeItem('thdays.t')}catch(e){storeOK=false}
+sync(storeOK?'Your stays are saved on this device only. Nothing is sent anywhere.':'This browser is blocking storage (private mode?). Your stays will be lost when you close it.');
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+function nudge(){const week=7*864e5,n=Date.now();
+  const show=trips.length&&meta.changed&&(!meta.backup||meta.changed>meta.backup)&&(!meta.backup||n-meta.backup>week);
+  $('nudge').hidden=!show;
+  if(show)$('nudgeT').textContent=meta.backup?`Your last backup was ${Math.floor((n-meta.backup)/864e5)} days ago and you've made changes since.`:"You haven't saved a backup yet. If this phone is lost or the browser is cleared, your stays go with it."}
+// install as an app
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let deferred=null;
+function installBox(){let off=false;try{off=localStorage.getItem('thdays.noinstall')==='1'}catch(e){}
+  if(standalone||off){$('inst').hidden=true;return}
+  $('inst').hidden=false;
+  $('instT').textContent=ios?'Add it to your Home Screen: tap the Share button in Safari, then "Add to Home Screen". It then opens like an app and keeps your data safe from Safari clean-ups.'
+    :deferred?'Install it as an app on this phone. It opens from your home screen and works offline.'
+    :'Add it to your home screen from your browser menu ("Install app" or "Add to Home screen"). It then opens like an app and works offline.';
+  $('instGo').hidden=!deferred}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;installBox()});
+$('instGo').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;installBox()};
+$('instX').onclick=()=>{try{localStorage.setItem('thdays.noinstall','1')}catch(e){}$('inst').hidden=true};
+$('nudgeGo').onclick=()=>$('save').click();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// form
+function preview(){const a=$('fa').value,d=$('fd').value;if(!a){$('fPrev').textContent='';return}
+  const e=d?toN(d):Math.max(today,toN(a));$('fPrev').textContent=e<toN(a)?'':`= ${e-toN(a)+1} days${d?'':' so far (counted to today)'}`}
+$('fa').oninput=$('fd').oninput=preview;
+function resetForm(){editId=null;$('f').reset();$('fT').textContent='Add a stay';$('fBtn').textContent='Add stay';$('fCancel').hidden=true;$('fErr').textContent='';preview()}
+$('fCancel').onclick=resetForm;
+$('f').onsubmit=e=>{e.preventDefault();const a=$('fa').value,d=$('fd').value,note=$('fn').value.trim();
+  if(!a)return $('fErr').textContent='Enter the arrival date.';
+  if(d&&d<a)return $('fErr').textContent='Departure must be on or after arrival.';
+  if(!d&&toN(a)>today)return $('fErr').textContent='For a future stay, add a departure date too.';
+  if(d&&toN(d)<minN)return $('fErr').textContent=`This app tracks ${minY} onwards. That stay ended before 1 Jan ${minY}.`;
+  let t=trips.find(x=>x.id===editId);if(t)Object.assign(t,{a,d,note});else{t={id:uid(),a,d,note};trips.push(t)}
+  save(t);year=new Date(toN(a)*D).getUTCFullYear();resetForm();render()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e){const t=trips.find(x=>x.id===b.dataset.e);editId=t.id;$('fa').value=t.a;$('fd').value=t.d;$('fn').value=t.note||'';$('fT').textContent='Edit stay';$('fBtn').textContent='Save changes';$('fCancel').hidden=false;preview();$('f').scrollIntoView({behavior:'smooth',block:'center'})}
+  if(b.dataset.x){const t=trips.find(x=>x.id===b.dataset.x);trips=trips.filter(x=>x!==t);del(t.id);undo=t;toast('Stay deleted');render()}};
+let tt;function toast(m){$('tMsg').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;undo=null},6000)}
+$('tUndo').onclick=()=>{if(undo){trips.push(undo);save(undo);undo=null;render()}$('toast').hidden=true};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){year=+b.dataset.y;render()}};
+$('limit').onchange=()=>{const v=Math.round(+$('limit').value);if(v>=2&&v<=366){limit=v;saveLimit();render()}else $('limit').value=limit};
+
+// CSV
+function normDate(s){s=(s||'').trim().replace(/^"|"$/g,'');if(!s)return'';let y,m,d,r;
+  if(r=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))[,y,m,d]=r;else if(r=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))[,d,m,y]=r;else return null;
+  y=+y;if(y>2400)y-=543;m=+m;d=+d;const n=Date.UTC(y,m-1,d);if(new Date(n).getUTCDate()!==d||m<1||m>12)return null;return toS(n/D)}
+const toCSV=()=>'arrival,departure,note\n'+[...trips].sort((x,y)=>x.a<y.a?-1:1).map(t=>`${t.a},${t.d},"${(t.note||'').replace(/"/g,'""')}"`).join('\n');
+$('save').onclick=()=>{if(!trips.length){$('impMsg').textContent='Nothing to save yet. Add a stay first.';return}
+  try{const url=URL.createObjectURL(new Blob(['﻿'+toCSV()],{type:'text/csv'}));const a=document.createElement('a');
+    a.href=url;a.download='thailand-days-'+toS(today)+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+    meta.backup=Date.now();saveMeta();nudge();$('impMsg').textContent='Backup file saved to your Downloads or Files. Use "Choose CSV file" to restore it.'}
+  catch(e){$('impMsg').textContent='The file could not be saved. Use "Copy all as CSV" instead.'}};
+$('copy').onclick=async()=>{const t=toCSV();
+  $('csv').value=t;try{await navigator.clipboard.writeText(t);meta.backup=Date.now();saveMeta();nudge();$('impMsg').textContent='Copied. Paste it into a note or email to keep a backup.'}catch(e){$('impMsg').textContent='Copy blocked here. Select the text below and copy it yourself.'}};
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];if(f){$('csv').value=await f.text();doImport()}$('file').value=''};
+$('imp').onclick=doImport;
+function doImport(){let add=0,skip=0,old=0,bad=[];
+  $('csv').value.replace(/^\ufeff/,'').split(/\r?\n/).forEach((line,i)=>{if(!line.trim())return;const p=line.split(',');const a=normDate(p[0]);
+    if(a===null&&i===0)return;const d=normDate(p[1]);const note=p.slice(2).join(',').trim().replace(/^"|"$/g,'').replace(/""/g,'"').slice(0,80);
+    if(!a||d===null||(d&&d<a)||(!d&&toN(a)>today)){bad.push(i+1);return}
+    if(d&&toN(d)<minN){old++;return}
+    if(trips.some(t=>t.a===a&&t.d===d)){skip++;return}
+    const t={id:uid(),a,d,note};trips.push(t);save(t);add++});
+  $('impMsg').textContent=`Added ${add} stay${add===1?'':'s'}.`+(skip?` Skipped ${skip} already saved.`:'')+(old?` Skipped ${old} from before ${minY}.`:'')+(bad.length?` Could not read line${bad.length>1?'s':''} ${bad.slice(0,8).join(', ')}.`:'');render()}
+
+$('fd').min=toS(minN);$('limit').value=limit;render();nudge();installBox();
+}
+</script>
+</body>
+</html>
